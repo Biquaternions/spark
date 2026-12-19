@@ -20,11 +20,14 @@
 
 package me.lucko.spark.common.util.config;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
 
-public enum RuntimeConfiguration implements Configuration {
+/**
+ * A read-only, string-based configuration implementation which reads values from the runtime environment.
+ */
+public enum RuntimeConfiguration implements Configuration, Configuration.ReadOnly, Configuration.StringBased {
+
     SYSTEM_PROPERTIES {
         @Override
         public String getString(String path, String def) {
@@ -35,72 +38,31 @@ public enum RuntimeConfiguration implements Configuration {
     ENVIRONMENT_VARIABLES {
         @Override
         public String getString(String path, String def) {
-            String name = "SPARK_" + path.replace(".", "_").replace("-", "_").toUpperCase();
-            String value = System.getenv(name);
-            return value != null ? value : def;
+            return getEnvironmentVariable(path, def, System::getenv);
         }
     };
 
-    @Override
-    public boolean getBoolean(String path, boolean def) {
-        return Boolean.parseBoolean(getString(path, Boolean.toString(def)));
-    }
+    public static final Configuration INSTANCE = Configuration.combining(
+            SYSTEM_PROPERTIES,
+            ENVIRONMENT_VARIABLES
+    );
 
-    @Override
-    public int getInteger(String path, int def) {
-        try {
-            return Integer.parseInt(getString(path, Integer.toString(def)));
-        } catch (NumberFormatException e) {
-            return def;
+    static String getEnvironmentVariable(String path, String def, Function<String, String> getenv) {
+        String snakeCaseName = "SPARK_" + path
+                .replaceAll("([A-Z])([A-Z][a-z])", "$1_$2")
+                .replaceAll("([a-z0-9])([A-Z])", "$1_$2")
+                .replace(".", "_")
+                .replace("-", "_")
+                .toUpperCase(Locale.ROOT);
+
+        String value = getenv.apply(snakeCaseName);
+        if (value != null) {
+            return value;
         }
+
+        String legacyName = "SPARK_" + path.replace(".", "_").replace("-", "_").toUpperCase();
+        value = getenv.apply(legacyName);
+        return value != null ? value : def;
     }
 
-    @Override
-    public List<String> getStringList(String path) {
-        String value = getString(path, "");
-        if (value.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return Arrays.asList(value.split(","));
-    }
-
-    @Override
-    public boolean contains(String path) {
-        return getString(path, null) != null;
-    }
-
-    @Override
-    public void load() {
-        // no-op
-    }
-
-    @Override
-    public void save() {
-        // no-op
-    }
-
-    @Override
-    public void setString(String path, String value) {
-        // no-op
-    }
-
-    @Override
-    public void setBoolean(String path, boolean value) {
-        // no-op
-    }
-
-    @Override
-    public void setInteger(String path, int value) {
-        // no-op
-    }
-
-    @Override
-    public void setStringList(String path, List<String> value) {
-        // no-op
-    }
-
-    @Override
-    public void remove(String path) {
-        // no-op
-    }
 }

@@ -20,6 +20,10 @@
 
 package me.lucko.spark.forge.plugin;
 
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import me.lucko.spark.common.command.sender.CommandSender;
 import me.lucko.spark.common.platform.PlatformInfo;
 import me.lucko.spark.common.platform.world.WorldInfoProvider;
@@ -36,7 +40,9 @@ import me.lucko.spark.forge.ForgeWorldInfoProvider;
 import me.lucko.spark.minecraft.plugin.MinecraftClientSparkPlugin;
 import me.lucko.spark.minecraft.sender.MinecraftClientCommandSender;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientSuggestionContext;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraftforge.client.ClientCommandHandler;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
@@ -50,6 +56,7 @@ import net.minecraftforge.forgespi.language.IModInfo;
 import java.lang.invoke.MethodHandles;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
 public class ForgeClientSparkPlugin extends MinecraftClientSparkPlugin<ForgeSparkMod, CommandSourceStack> {
@@ -86,13 +93,32 @@ public class ForgeClientSparkPlugin extends MinecraftClientSparkPlugin<ForgeSpar
 
     @SubscribeEvent
     public void onRegisterClientCommands(RegisterClientCommandsEvent e) {
-        registerCommands(e.getDispatcher(), this, this, "sparkc", "sparkclient");
+        registerToCommandDispatcher(e.getDispatcher(), "sparkc", "sparkclient");
     }
 
     // not used - workaround for the idiotic Forge limitation that requires listeners using the @SubscribeEvent annotation to have at least two listener methods
     @SubscribeEvent
     public void onRegisterClientReloadListeners(RegisterClientReloadListenersEvent event) {
 
+    }
+
+    @Override
+    public CommandSourceStack convertSuggestionContextToCommandSource(SuggestionContext source) {
+        if (source instanceof ClientSuggestionContext) {
+            return ClientCommandHandler.getSource();
+        }
+        return null;
+    }
+
+    @Override
+    public CompletableFuture<Suggestions> getSuggestions(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) throws CommandSyntaxException {
+        String[] args = processArgs(context, true, "/sparkc", "/sparkclient");
+        if (args == null) {
+            return Suggestions.empty();
+        }
+
+        // TODO: context.getSource() is not actually a CommandSourceStack... remove this override if Forge fixes this
+        return generateSuggestions(createCommandSender(ClientCommandHandler.getSource()), args, builder);
     }
 
     @Override

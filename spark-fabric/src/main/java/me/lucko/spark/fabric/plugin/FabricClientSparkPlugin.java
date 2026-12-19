@@ -45,6 +45,7 @@ import net.fabricmc.loader.api.metadata.Person;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.suggestions.SuggestionContext;
 
 import java.util.Collection;
 import java.util.stream.Collectors;
@@ -77,7 +78,15 @@ public class FabricClientSparkPlugin extends MinecraftClientSparkPlugin<FabricSp
     }
 
     private void onCommandRegister(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandBuildContext ctx) {
-        registerCommands(dispatcher, this, this, "sparkc", "sparkclient");
+        registerToCommandDispatcher(dispatcher, "sparkc", "sparkclient");
+    }
+
+    @Override
+    public FabricClientCommandSource convertSuggestionContextToCommandSource(SuggestionContext source) {
+        if (source instanceof FabricClientCommandSource fabricSource) {
+            return fabricSource;
+        }
+        return null;
     }
 
     @Override
@@ -91,7 +100,13 @@ public class FabricClientSparkPlugin extends MinecraftClientSparkPlugin<FabricSp
         if (listener == null) {
             return Stream.empty();
         }
-        return Stream.of(new FabricClientCommandSender(listener.getSuggestionsProvider()));
+
+        FabricClientCommandSource commandSource = convertSuggestionContextToCommandSource(listener.getSuggestionsProvider());
+        if (commandSource == null) {
+            return Stream.empty();
+        }
+
+        return Stream.of(new FabricClientCommandSender(commandSource));
     }
 
     @Override

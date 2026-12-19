@@ -154,7 +154,7 @@ public class AsyncProfilerJob {
             if (this.quiet) {
                 command.add("loglevel=NONE");
             }
-            if (this.threadDumper instanceof ThreadDumper.Specific) {
+            if (this.threadDumper instanceof ThreadDumper.Specific || this.threadDumper instanceof me.biquaternions.spark.common.sampler.DynamicThreadDumper) {
                 command.add("filter");
             }
             if (this.forceNanoTime) {
@@ -171,6 +171,11 @@ public class AsyncProfilerJob {
             // append threads to be profiled, if necessary
             if (this.threadDumper instanceof ThreadDumper.Specific) {
                 ThreadDumper.Specific threadDumper = (ThreadDumper.Specific) this.threadDumper;
+                for (Thread thread : threadDumper.getThreads()) {
+                    this.profiler.addThread(thread);
+                }
+            } else if (this.threadDumper instanceof me.biquaternions.spark.common.sampler.DynamicThreadDumper) {
+                me.biquaternions.spark.common.sampler.DynamicThreadDumper threadDumper = (me.biquaternions.spark.common.sampler.DynamicThreadDumper) this.threadDumper;
                 for (Thread thread : threadDumper.getThreads()) {
                     this.profiler.addThread(thread);
                 }

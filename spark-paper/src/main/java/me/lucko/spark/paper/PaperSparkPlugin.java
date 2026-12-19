@@ -156,6 +156,10 @@ public class PaperSparkPlugin implements PaperSparkModule, SparkPlugin {
 
     @Override
     public ThreadDumper getDefaultThreadDumper() {
+        ThreadDumper platformDumper = me.biquaternions.spark.common.SparkThreadProvider.getInstance().createThreadDumper();
+        if (platformDumper != null) {
+            return platformDumper;
+        }
         return this.gameThreadDumper;
     }
 
